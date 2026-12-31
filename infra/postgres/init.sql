@@ -1,0 +1,6 @@
+CREATE DATABASE partners_db;
+CREATE DATABASE orders_db;
+CREATE DATABASE inventory_db;
+CREATE DATABASE rewards_db;
+CREATE DATABASE lab_db;
+CREATE DATABASE sim_db;

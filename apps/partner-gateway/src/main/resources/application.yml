@@ -1,0 +1,16 @@
+server:
+  port: 8081
+spring:
+  application:
+    name: partner-gateway
+  datasource:
+    url: jdbc:postgresql://localhost:5432/partners_db
+    username: glow
+    password: glow
+  kafka:
+    bootstrap-servers: localhost:9092
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

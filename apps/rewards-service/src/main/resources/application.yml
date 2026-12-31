@@ -1,0 +1,16 @@
+server:
+  port: 8084
+spring:
+  application:
+    name: rewards-service
+  datasource:
+    url: jdbc:postgresql://localhost:5432/rewards_db
+    username: glow
+    password: glow
+  kafka:
+    bootstrap-servers: localhost:9092
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

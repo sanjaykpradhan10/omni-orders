@@ -1,0 +1,180 @@
+# The whole stack: docker compose up -d --wait / docker compose down
+# Data survives "down". Use "docker compose down -v" for a clean slate.
+name: omni-orders
+
+x-app-env: &app-env
+  SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-glow}
+  SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-glow}
+
+x-app-env-kafka: &app-env-kafka
+  <<: *app-env
+  SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+
+x-app-health: &app-health
+  interval: 5s
+  timeout: 3s
+  retries: 30
+
+x-app: &app
+  # Rebuild on every "up" so containers never run stale code (cached when nothing changed).
+  pull_policy: build
+  depends_on:
+    postgres: {condition: service_healthy}
+    kafka-init: {condition: service_completed_successfully}
+    temporal: {condition: service_healthy}
+
+services:
+  postgres:
+    image: postgres:18.7
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-glow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-glow}
+    ports: ["127.0.0.1:5432:5432"]
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      # -h forces TCP, which stays closed until the init scripts have finished.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  kafka:
+    image: apache/kafka:4.4.0
+    ports: ["127.0.0.1:9092:9092"]
+    environment:
+      CLUSTER_ID: 4L6g3nShT-eMCtK--X86sw
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: INTERNAL://:29092,EXTERNAL://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092,EXTERNAL://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server kafka:29092 >/dev/null"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
+  kafka-init:
+    image: apache/kafka:4.4.0
+    depends_on:
+      kafka: {condition: service_healthy}
+    volumes:
+      - ./infra/kafka/create-topics.sh:/create-topics.sh:ro
+    entrypoint: ["bash", "/create-topics.sh"]
+
+  temporal:
+    image: temporalio/temporal:1.11.0
+    command: ["server", "start-dev", "--ip", "0.0.0.0", "--db-filename", "/home/temporal/temporal.db"]
+    ports:
+      - "127.0.0.1:7233:7233"
+      - "127.0.0.1:8233:8233"
+    volumes:
+      - temporal-data:/home/temporal
+    healthcheck:
+      test: ["CMD", "temporal", "operator", "cluster", "health", "--address", "127.0.0.1:7233"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  partner-gateway:
+    <<: *app
+    build:
+      context: .
+      args:
+        APP: partner-gateway
+    ports: ["127.0.0.1:8081:8081"]
+    environment:
+      <<: *app-env-kafka
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/partners_db
+    healthcheck:
+      <<: *app-health
+      test: ["CMD", "curl", "-fsS", "http://localhost:8081/actuator/health"]
+
+  order-service:
+    <<: *app
+    build:
+      context: .
+      args:
+        APP: order-service
+    ports: ["127.0.0.1:8082:8082"]
+    environment:
+      <<: *app-env-kafka
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/orders_db
+    healthcheck:
+      <<: *app-health
+      test: ["CMD", "curl", "-fsS", "http://localhost:8082/actuator/health"]
+
+  inventory-service:
+    <<: *app
+    build:
+      context: .
+      args:
+        APP: inventory-service
+    ports: ["127.0.0.1:8083:8083"]
+    environment:
+      <<: *app-env
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/inventory_db
+    healthcheck:
+      <<: *app-health
+      test: ["CMD", "curl", "-fsS", "http://localhost:8083/actuator/health"]
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  rewards-service:
+    <<: *app
+    build:
+      context: .
+      args:
+        APP: rewards-service
+    ports: ["127.0.0.1:8084:8084"]
+    environment:
+      <<: *app-env-kafka
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/rewards_db
+    healthcheck:
+      <<: *app-health
+      test: ["CMD", "curl", "-fsS", "http://localhost:8084/actuator/health"]
+
+  lag-lab:
+    <<: *app
+    build:
+      context: .
+      args:
+        APP: lag-lab
+    ports: ["127.0.0.1:8085:8085"]
+    environment:
+      <<: *app-env-kafka
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/lab_db
+    healthcheck:
+      <<: *app-health
+      test: ["CMD", "curl", "-fsS", "http://localhost:8085/actuator/health"]
+
+  simulators:
+    <<: *app
+    build:
+      context: .
+      args:
+        APP: simulators
+    ports: ["127.0.0.1:8090:8090"]
+    environment:
+      <<: *app-env-kafka
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/sim_db
+    healthcheck:
+      <<: *app-health
+      test: ["CMD", "curl", "-fsS", "http://localhost:8090/actuator/health"]
+
+volumes:
+  postgres-data:
+  kafka-data:
+  temporal-data:

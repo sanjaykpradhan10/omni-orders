@@ -1,0 +1,16 @@
+server:
+  port: 8085
+spring:
+  application:
+    name: lag-lab
+  datasource:
+    url: jdbc:postgresql://localhost:5432/lab_db
+    username: glow
+    password: glow
+  kafka:
+    bootstrap-servers: localhost:9092
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
