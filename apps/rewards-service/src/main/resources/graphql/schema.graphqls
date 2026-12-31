@@ -1,0 +1,30 @@
+type Query {
+    offers(memberId: ID!): [Offer!]!
+    eligibility(memberId: ID!, offerId: ID!): Eligibility!
+    enrollment(memberId: ID!, offerId: ID!): Enrollment
+}
+
+type Mutation {
+    enroll(memberId: ID!, offerId: ID!): Enrollment!
+}
+
+type Offer {
+    offerId: ID!
+    name: String!
+    spendTarget: Float!
+    windowStart: String!
+    windowEnd: String!
+    payoutDate: String!
+}
+
+type Eligibility {
+    eligible: Boolean!
+    reason: String
+}
+
+type Enrollment {
+    enrollmentId: ID!
+    status: String!
+    trackedSpend: Float!
+    payoutStatus: String!
+}

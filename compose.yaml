@@ -96,6 +96,10 @@ services:
         APP: partner-gateway
     ports: ["127.0.0.1:8081:8081"]
     environment:
+      SERVICES_SIMULATORS: http://simulators:8090
+      TIKTOK_SECRET: ${TIKTOK_SECRET:-local-tiktok-secret}
+      UBEREATS_TOKEN: ${UBEREATS_TOKEN:-local-ubereats-token}
+      REGIONAL_API_KEY: ${REGIONAL_API_KEY:-local-regional-key}
       <<: *app-env-kafka
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/partners_db
     healthcheck:
@@ -110,6 +114,8 @@ services:
         APP: order-service
     ports: ["127.0.0.1:8082:8082"]
     environment:
+      SERVICES_INVENTORY: http://inventory-service:8083
+      SERVICES_SIMULATORS: http://simulators:8090
       <<: *app-env-kafka
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/orders_db
     healthcheck:
@@ -140,6 +146,7 @@ services:
         APP: rewards-service
     ports: ["127.0.0.1:8084:8084"]
     environment:
+      SERVICES_SIMULATORS: http://simulators:8090
       <<: *app-env-kafka
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/rewards_db
     healthcheck:

@@ -9,8 +9,18 @@ spring:
     password: glow
   kafka:
     bootstrap-servers: localhost:9092
+    consumer:
+      group-id: partner-gateway
+      auto-offset-reset: earliest
 management:
   endpoints:
     web:
       exposure:
         include: health
+services:
+  simulators: http://localhost:8090
+# Local-only defaults; override with environment variables.
+partners:
+  tiktok-secret: ${TIKTOK_SECRET:local-tiktok-secret}
+  ubereats-token: ${UBEREATS_TOKEN:local-ubereats-token}
+  regional-api-key: ${REGIONAL_API_KEY:local-regional-key}

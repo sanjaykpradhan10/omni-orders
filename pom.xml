@@ -16,6 +16,8 @@
   <packaging>pom</packaging>
 
   <modules>
+    <module>libs/events</module>
+    <module>libs/testkit</module>
     <module>apps/partner-gateway</module>
     <module>apps/order-service</module>
     <module>apps/inventory-service</module>

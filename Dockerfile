@@ -3,6 +3,7 @@
 FROM maven:3.10.3-eclipse-temurin-21 AS build
 WORKDIR /src
 COPY pom.xml .
+COPY libs libs
 COPY apps apps
 RUN --mount=type=cache,target=/root/.m2 mvn -B -q package -DskipTests
 

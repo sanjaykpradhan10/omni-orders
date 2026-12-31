@@ -9,8 +9,13 @@ spring:
     password: glow
   kafka:
     bootstrap-servers: localhost:9092
+    consumer:
+      group-id: rewards-service
+      auto-offset-reset: earliest
 management:
   endpoints:
     web:
       exposure:
         include: health
+services:
+  simulators: http://localhost:8090

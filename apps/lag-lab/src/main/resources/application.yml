@@ -9,8 +9,14 @@ spring:
     password: glow
   kafka:
     bootstrap-servers: localhost:9092
+    consumer:
+      auto-offset-reset: earliest
+    listener:
+      concurrency: 6
 management:
   endpoints:
     web:
       exposure:
         include: health
+lab:
+  processing-ms: 100

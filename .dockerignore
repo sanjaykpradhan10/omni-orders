@@ -1,5 +1,6 @@
 **/target
 .git
+docs
 .env
 .idea
 **/*.iml
